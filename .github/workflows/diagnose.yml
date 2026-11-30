@@ -29,6 +29,10 @@ jobs:
           echo "Namensraum: $(node -e 'console.log(require(process.argv[1]).map(x=>x.title).join(", "))' "$RUNNER_TEMP/ns.json")"
           npx wrangler kv key get zustand --namespace-id "$id" --remote > "$RUNNER_TEMP/zustand.json"
           node scripts/diagnose.mjs "$RUNNER_TEMP/zustand.json"
+      - name: iOS-Rechnung je App (wie das Dashboard)
+        run: |
+          npx esbuild scripts/ios-rechnung.ts --bundle --platform=node --format=esm --outfile="$RUNNER_TEMP/ios-rechnung.mjs" --log-level=warning
+          node "$RUNNER_TEMP/ios-rechnung.mjs" "$RUNNER_TEMP/zustand.json"
       - name: Play-Berichte ansehen
         env:
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}

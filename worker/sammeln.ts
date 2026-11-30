@@ -27,7 +27,8 @@ const ANFRAGEN_NOCHMAL_MS = 24 * 60 * 60 * 1000;
 const INSTANZEN_NOCHMAL_MS = 6 * 60 * 60 * 1000;
 const FEHLER_NOCHMAL_MS = 30 * 60 * 1000;
 
-export type Metric = { value: number | null; status: "ok" | "not-configured" | "error"; detail?: string };
+// mind: nur iOS "ca." - gemessene Untergrenze (siehe iosMindestens).
+export type Metric = { value: number | null; status: "ok" | "not-configured" | "error"; detail?: string; mind?: number };
 
 // Veraenderung gegenueber gestern bzw. vor 7 Tagen; null = kein Vergleichswert.
 export type Delta = { vortag: number | null; woche: number | null };
@@ -455,6 +456,19 @@ export function loeschQuote(loesch: Record<string, number>, inst: Record<string,
   return rein > 0 ? Math.min(1, weg / rein) : null;
 }
 
+// Gemessene Untergrenze: Apples Installationen minus Loeschungen, ohne Hochrechnung.
+// Beide zaehlen nur Nutzer mit Analyse-Freigabe, darum "mindestens". Loeschungen aus
+// der Zeit vor der ersten gemeldeten Installation bleiben weg - die Geraete dazu
+// stecken nicht in der Installationssumme (Mahjong: August nur Loeschungen).
+// null = Apple hat (noch) keine Installationen gemeldet.
+export function iosMindestens(loesch: Record<string, number>, inst: Record<string, number>): number | null {
+  const datum = (k: string) => k.slice(k.indexOf(":") + 1);
+  const start = Object.keys(inst).filter((k) => inst[k] > 0).map(datum).sort()[0];
+  if (!start) return null;
+  const ab = Object.fromEntries(Object.entries(loesch).filter(([k]) => datum(k) >= start));
+  return Math.max(0, loeschungenSumme(inst) - loeschungenSumme(ab));
+}
+
 // iOS-Zelle: Erst-Downloads abzueglich der Loeschquote, sobald beides vollstaendig da ist.
 export function iosAktuell(z: Zustand, app: string, startJahr: number, jetzt: number): Metric {
   const auftraege = appleAuftraege(startJahr, jetzt, z.apple);
@@ -466,7 +480,12 @@ export function iosAktuell(z: Zustand, app: string, startJahr: number, jetzt: nu
   const hatBericht = Object.values(a.instanzen).some((i) => i.app === app && i.ids.length > 0);
   if (!hatBericht || offeneInstanzen(a, app).length) return { value: downloads, status: "ok", detail: "Downloads" };
   const quote = loeschQuote(a.loeschungen[app] ?? {}, a.installationen?.[app] ?? {});
-  if (quote !== null) return { value: Math.round(downloads * (1 - quote)), status: "ok", detail: "ca." };
+  if (quote !== null) {
+    // Mehr Geraete als Erst-Downloads kann es nicht geben (Apple zaehlt bei den
+    // Installationen auch erneute Downloads), weniger als die Untergrenze auch nicht.
+    const mind = Math.min(downloads, iosMindestens(a.loeschungen[app] ?? {}, a.installationen?.[app] ?? {}) ?? 0);
+    return { value: Math.max(Math.round(downloads * (1 - quote)), mind), status: "ok", detail: "ca.", mind };
+  }
   const weg = loeschungenSumme(a.loeschungen[app] ?? {});
   return { value: Math.max(0, downloads - weg), status: "ok", detail: "ca." };
 }

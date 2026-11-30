@@ -32,10 +32,9 @@ for (const [p, l] of Object.entries(jePaket)) {
 }
 
 // Alle Apple-IDs aus den Sales-Berichten mit Titel - zeigt "neu"-Zeilen (fehlende appleAppId in lib/apps.ts).
-const titel = {}, units = {};
-for (const b of Object.values(z.apple ?? {})) {
-  for (const [id, t] of Object.entries(b.titel ?? {})) titel[id] = t;
-  for (const [id, n] of Object.entries(b.units ?? {})) units[id] = (units[id] ?? 0) + n;
-}
+// Keine Summe hier: ueber alle gespeicherten Berichte addiert zaehlten Tage doppelt, die schon
+// im Monatsbericht stecken. Die richtige Summe je App zeigt scripts/ios-rechnung.ts.
+const titel = {};
+for (const b of Object.values(z.apple ?? {})) for (const [id, t] of Object.entries(b.titel ?? {})) titel[id] = t;
 console.log(`\nApple-IDs in den Sales-Berichten:`);
-for (const id of Object.keys({ ...titel, ...units })) console.log(`  ${id}: ${titel[id] ?? "?"} (${units[id] ?? 0} Units)`);
+for (const [id, t] of Object.entries(titel)) console.log(`  ${id}: ${t}`);
