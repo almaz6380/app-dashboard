@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 
 import { APPS } from "../lib/apps";
-import { appleAuftraege, iosAktuell, leereAnalytik, loeschQuote, loeschungenSumme, offeneInstanzen, type Zustand } from "../worker/sammeln";
+import { appleAuftraege, iosAktuell, iosMindestens, leereAnalytik, loeschQuote, loeschungenSumme, offeneInstanzen, type Zustand } from "../worker/sammeln";
 
 const z = JSON.parse(readFileSync(process.argv[2], "utf8")) as Zustand;
 const jetzt = z.lauf ?? Date.now();
@@ -56,10 +56,12 @@ for (const app of APPS) {
       ? `  Loeschquote: keine (Apple hat keine Installationen gemeldet)`
       : `  Loeschquote: ${weg} / ${rein} = ${quote.toFixed(3)} (${monate.length ? `Monate ${monate.map((k) => k.slice(8, 15)).join(", ")}` : "Wochen und Tage"})`,
   );
+  const mind = iosMindestens(loesch, inst);
+  if (mind !== null) console.log(`  Mindestens (Installationen - Loeschungen, ohne Hochrechnung): ${mind}`);
   const offen = offeneInstanzen(a, id).length;
   if (offen) console.log(`  ${offen} Analytics-Instanzen noch nicht ausgewertet`);
 
   // 4. Was das Dashboard daraus macht.
   const m = iosAktuell(z, id, startJahr, jetzt);
-  console.log(`  Dashboard: ${m.value ?? "-"} ${m.detail ?? ""}`.trimEnd() + (quote !== null && m.detail === "ca." ? `  (= ${downloads} x (1 - ${quote.toFixed(3)}))` : ""));
+  console.log(`  Dashboard: ${m.value ?? "-"} ${m.detail ?? ""}`.trimEnd() + (m.mind == null ? "" : `, mind. ${m.mind}`) + (quote !== null && m.detail === "ca." ? `  (= ${downloads} x (1 - ${quote.toFixed(3)}))` : ""));
 }

@@ -1,7 +1,7 @@
 // Reine Logik aus worker/sammeln.ts, ohne Netz. Ausfuehren: npm run test:worker
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { playAuswahl, playJePaket, appleAuftraege, appleAuswahl, uebersicht, leererZustand, loeschungenAus, loeschungenMerken, loeschungenSumme, loeschQuote, ereignisseAus, iosAktuell, leereAnalytik, androidVerlauf, aktivTage, iosDownloads, appleVerlaufAuftraege, wienerTag } from "./sammeln";
+import { playAuswahl, playJePaket, appleAuftraege, appleAuswahl, uebersicht, leererZustand, loeschungenAus, loeschungenMerken, loeschungenSumme, loeschQuote, iosMindestens, ereignisseAus, iosAktuell, leereAnalytik, androidVerlauf, aktivTage, iosDownloads, appleVerlaufAuftraege, wienerTag } from "./sammeln";
 import { werteJeTag } from "../lib/googleplay";
 
 const datei = (paket: string, monat: string) => `stats/installs/installs_${paket}_${monat}_overview.csv`;
@@ -171,4 +171,16 @@ test("aktivTage: unfertiger letzter Google-Tag (0 nach 59) zaehlt nicht, echte 0
   z.play[datei("at.y", "202611")] = { installs: 1, deinst: 1, aktiv: 0, geholt: 1, tage: { "2026-11-13": 1, "2026-11-14": 0, "2026-11-15": 0 } };
   assert.equal(playJePaket(z).get("at.y")?.aktiv, 0);
   assert.equal(Object.keys(aktivTage(z, "at.y")).length, 3);
+});
+
+test("iosMindestens: Installationen minus Loeschungen ohne Hochrechnung (echte Mahjong-Daten vom 30.11.)", () => {
+  const inst = { "MONTHLY:2026-09-01": 17, "MONTHLY:2026-10-01": 33, "WEEKLY:2026-10-19": 8, "DAILY:2026-10-21": 4, "WEEKLY:2026-11-02": 9, "WEEKLY:2026-11-09": 11,
+    "DAILY:2026-11-11": 5, "WEEKLY:2026-11-16": 18, "DAILY:2026-11-18": 7, "DAILY:2026-11-19": 6, "DAILY:2026-11-26": 8, "DAILY:2026-11-28": 8, "DAILY:2026-11-29": 9 };
+  const loesch = { "WEEKLY:2026-08-10": 2, "WEEKLY:2026-08-31": 2, "WEEKLY:2026-09-21": 3, "MONTHLY:2026-09-01": 5, "MONTHLY:2026-08-01": 7, "WEEKLY:2026-10-05": 2,
+    "DAILY:2026-10-21": 1, "WEEKLY:2026-10-12": 3, "WEEKLY:2026-10-19": 4, "MONTHLY:2026-10-01": 13, "WEEKLY:2026-11-02": 5, "DAILY:2026-11-18": 1, "DAILY:2026-11-26": 2,
+    "WEEKLY:2026-11-16": 3, "DAILY:2026-11-28": 3, "DAILY:2026-11-29": 4 };
+  // 113 Installationen ab September, 35 Loeschungen ab September; die 7 vom August zaehlen nicht.
+  assert.equal(iosMindestens(loesch, inst), 78);
+  assert.equal(iosMindestens(loesch, {}), null);
+  assert.equal(iosMindestens({ "MONTHLY:2026-10-01": 9 }, { "MONTHLY:2026-10-01": 4 }), 0);
 });
