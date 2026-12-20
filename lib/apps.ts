@@ -133,4 +133,74 @@ export const APPS: AppDef[] = [
     appleAppId: "6827639812",
     androidPackage: "io.github.almaz6380.tagebuch",
   },
+  // Ergaenzt am 20.12.2026 nach Diagnose-Lauf Nr. 21: Diese 8 Apps stehen im
+  // App-Store-Connect-Konto, fehlten hier aber und tauchten darum nur getrennt
+  // als "neu"-Zeilen auf. Apple-IDs aus der Diagnose, Android-Pakete aus den
+  // App-Repos (Capacitor-/Gradle-Konfiguration) bzw. dem Play-Bericht-Bucket
+  // (planeten). Wo Google noch keinen Monatsbericht abgelegt hat, zeigt
+  // Android bis dahin "einrichten".
+  {
+    id: "chess",
+    name: "Chess University",
+    hasMembers: false,
+    stores: ["ios", "android"],
+    appleAppId: "6846095638",
+    androidPackage: "at.gallab.schach",
+  },
+  {
+    id: "wormattack",
+    name: "Worm Attack",
+    hasMembers: false,
+    stores: ["ios", "android"],
+    appleAppId: "6842128809",
+    androidPackage: "io.github.almaz6380.wormattack",
+  },
+  {
+    id: "gateglide",
+    name: "Gate Glide",
+    hasMembers: false,
+    stores: ["ios", "android"],
+    appleAppId: "6847710377",
+    androidPackage: "at.gallab.gateglide",
+  },
+  {
+    id: "batak",
+    name: "Batak",
+    hasMembers: false,
+    stores: ["ios", "android"],
+    appleAppId: "6845198319",
+    androidPackage: "com.kahvehanebatak.app",
+  },
+  {
+    id: "vikings",
+    name: "Vikings: Unleashed Kingdom",
+    hasMembers: false,
+    stores: ["ios", "android"],
+    appleAppId: "6846876324",
+    androidPackage: "app.wellapps.vikings",
+  },
+  {
+    id: "planeten",
+    name: "Planet Fusion",
+    hasMembers: false,
+    stores: ["ios", "android"],
+    appleAppId: "6844704078",
+    androidPackage: "at.gallab.planeten",
+  },
+  {
+    id: "blockspire",
+    name: "Blockspire: Tower Stack",
+    hasMembers: false,
+    stores: ["ios", "android"],
+    appleAppId: "6849819061",
+    androidPackage: "at.gallab.stapelheld",
+  },
+  {
+    id: "wellapps",
+    name: "WELLapps",
+    hasMembers: false,
+    stores: ["ios", "android"],
+    appleAppId: "6845138103",
+    androidPackage: "at.gallab.wellapps",
+  },
 ];
