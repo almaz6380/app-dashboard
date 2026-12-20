@@ -673,10 +673,11 @@ export function uebersicht(z: Zustand, jetzt = Date.now()): Uebersicht {
 
   // Apple-Analytics-Probleme bleiben stehen, bis sie behoben sind (z.fehler gilt nur einen Lauf).
   const apfel = Object.entries(z.analytik?.anfragen ?? {}).filter(([, x]) => x.fehler).map(([id, x]) => `Apple-Löschungen ${id}: ${x.fehler}`);
-  // Ein fehlender Monatsbericht des Vormonats zaehlt nicht: ihn ersetzen die
-  // Tagesberichte (appleAuftraege). Alle anderen fehlenden Berichte = Luecke.
-  const vormonat = (() => { const d = new Date(jetzt); const v = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - 1, 1)); return `MONTHLY:${v.getUTCFullYear()}-${pad(v.getUTCMonth() + 1)}`; })();
-  const appleFehlt = appleKonf ? appleAuftraege(appleKonf.startYear, jetzt, z.apple).some((k) => z.apple[k]?.fehlt && k !== vormonat) : false;
+  // Nur fehlende TAGESberichte zaehlen als Luecke: sie erscheinen bei Apple
+  // erst 1-2 Tage spaeter, die Summe ist dann voruebergehend zu niedrig.
+  // Ein 404 bei einem alten Monats-/Jahresbericht heisst dagegen: in diesem
+  // Zeitraum gab es keine Verkaeufe (kein Bericht) - das ist vollstaendig.
+  const appleFehlt = appleKonf ? appleAuftraege(appleKonf.startYear, jetzt, z.apple).some((k) => k.startsWith("DAILY:") && z.apple[k]?.fehlt) : false;
   const unvollstaendig = [...jePaket.values()].some((p) => !p.vollstaendig) || Object.keys(z.fehler).length > 0 || apfel.length > 0 || appleFehlt;
   // Gleiche Meldung fuer mehrere Apps nur einmal zeigen.
   const hinweise = [...new Set([...apfel.map((h) => h.replace(/^Apple-Löschungen \d+/, "Apple")), ...Object.entries(z.fehler).map(([k, v]) => `${k}: ${v}`)])];
