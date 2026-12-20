@@ -36,8 +36,15 @@ export type Delta = { vortag: number | null; woche: number | null };
 export type Zeile = {
   id: string;
   name: string;
+  // Downloads gesamt, exakt: iOS = Erst-Downloads (App Units, Sales-Berichte),
+  // Android = Summe der "Daily User Installs" (Play-Berichte). Das sind die
+  // Zahlen aus App Store Connect bzw. Play Console - keine Schaetzung.
   ios: Metric;
   android: Metric;
+  // Aktuell installiert, nur als Zusatz: Android exakt (aktive Geraete),
+  // iOS nur als Schaetzung "ca." (siehe iosAktuell) - nie mit Downloads mischen.
+  iosAktuell: Metric;
+  androidAktuell: Metric;
   mitglieder: Metric;
   neu?: boolean;
   // Fertig gerechnet, damit der Seitenaufruf nichts rechnen muss (10 ms CPU).
@@ -45,6 +52,7 @@ export type Zeile = {
     ios?: Delta;
     iosDownloads?: { gestern: number | null; woche: number | null };
     android?: Delta & { datum: string | null }; // datum = Tag des Android-Werts (Google hinkt nach)
+    androidNeu?: Delta; // Zuwachs der Android-Downloads (Schnappschuss-Vergleich)
     mitglieder?: Delta;
   };
 };
@@ -85,7 +93,10 @@ export type Zustand = {
 };
 
 // i = iOS-Wert, ia = dessen Art ("ca." oder "Downloads"), a = Android, m = Mitglieder.
-type Schnappschuss = { i?: number; ia?: string; a?: number; m?: number };
+// ad: Art des Android-Werts. Seit dem Umbau auf exakte Downloads steht in a die
+// Download-Summe und ad ist "DL"; alte Schnappschuesse ohne ad enthalten aktive
+// Geraete und duerfen nicht als Vergleich fuer Downloads herhalten.
+type Schnappschuss = { i?: number; ia?: string; a?: number; ad?: string; m?: number };
 
 export const leererZustand = (): Zustand => ({ play: {}, playDateien: [], apple: {}, analytik: leereAnalytik(), mitglieder: {}, fehler: {}, lauf: 0 });
 
@@ -469,7 +480,17 @@ export function iosMindestens(loesch: Record<string, number>, inst: Record<strin
   return Math.max(0, loeschungenSumme(inst) - loeschungenSumme(ab));
 }
 
-// iOS-Zelle: Erst-Downloads abzueglich der Loeschquote, sobald beides vollstaendig da ist.
+// iOS-Downloads gesamt, exakt: Summe der Erst-Downloads (App Units) aus den
+// Sales-Berichten - dieselbe Zahl wie in App Store Connect unter Verkaeufen.
+// "laedt", solange ein Bericht fehlt, statt einer zu niedrigen Teilsumme.
+export function iosDownloadsGesamt(z: Zustand, app: string, startJahr: number, jetzt: number): Metric {
+  const auftraege = appleAuftraege(startJahr, jetzt, z.apple);
+  if (auftraege.some((k) => !z.apple[k])) return { value: null, status: "not-configured", detail: "lädt" };
+  const downloads = auftraege.reduce((s, k) => s + (z.apple[k]?.units?.[app] ?? 0), 0);
+  return { value: downloads, status: "ok", detail: "Downloads" };
+}
+
+// iOS-Zelle "aktuell installiert": Erst-Downloads abzueglich der Loeschquote, sobald beides vollstaendig da ist.
 export function iosAktuell(z: Zustand, app: string, startJahr: number, jetzt: number): Metric {
   const auftraege = appleAuftraege(startJahr, jetzt, z.apple);
   if (auftraege.some((k) => !z.apple[k])) return { value: null, status: "not-configured", detail: "lädt" };
@@ -578,7 +599,7 @@ export function merkeTag(z: Zustand, zeilen: Zeile[], heute: string): void {
   const ok = (m: Metric) => (m.status === "ok" && m.value !== null ? m.value : undefined);
   for (const r of zeilen) {
     if (r.neu) continue;
-    const s: Schnappschuss = { i: ok(r.ios), ia: ok(r.ios) === undefined ? undefined : r.ios.detail, a: ok(r.android), m: ok(r.mitglieder) };
+    const s: Schnappschuss = { i: ok(r.ios), ia: ok(r.ios) === undefined ? undefined : r.ios.detail, a: ok(r.android), ad: ok(r.android) === undefined ? undefined : "DL", m: ok(r.mitglieder) };
     if (s.i !== undefined || s.a !== undefined || s.m !== undefined) tag[r.id] = s;
   }
   const v = (z.verlauf ??= {});
@@ -597,21 +618,31 @@ export function uebersicht(z: Zustand, jetzt = Date.now()): Uebersicht {
   const gestern = z.verlauf?.[tagMinus(heute, 1)], vorWoche = z.verlauf?.[tagMinus(heute, 7)];
   const zeilen: Zeile[] = APPS.map((app) => {
     const p = app.androidPackage ? jePaket.get(app.androidPackage) : undefined;
+    // Hauptzahlen: exakte Downloads. iosAktuell/androidAktuell nur als Zusatz.
     const ios = !app.stores.includes("ios") ? NICHT_IM_STORE
+      : appleKonf && app.appleAppId ? iosDownloadsGesamt(z, app.appleAppId, appleKonf.startYear, jetzt) : NICHT_EINGERICHTET;
+    const iosAkt = !app.stores.includes("ios") ? NICHT_IM_STORE
       : appleKonf && app.appleAppId ? iosAktuell(z, app.appleAppId, appleKonf.startYear, jetzt) : NICHT_EINGERICHTET;
+    const android = !app.stores.includes("android") ? NICHT_IM_STORE : playKonfiguriert ? zahl(p?.installs) : NICHT_EINGERICHTET;
+    const androidAkt = !app.stores.includes("android") ? NICHT_IM_STORE : playKonfiguriert ? zahl(p?.aktiv) : NICHT_EINGERICHTET;
     const mitglieder = app.hasMembers ? (z.mitglieder[app.id] ?? NICHT_EINGERICHTET) : KEINE_KONTEN;
-    // iOS nur mit gleicher Art vergleichen - der Wechsel von "Downloads" auf "ca." waere sonst ein Absturz.
+    // iOS nur mit gleicher Art vergleichen - ein alter "ca."-Wert ist kein Download-Wert.
     const iosAlt = (s?: Record<string, Schnappschuss>) => (s?.[app.id]?.ia === ios.detail ? s?.[app.id]?.i : undefined);
+    // Android-Downloads nur mit Schnappschuessen vergleichen, die schon Downloads waren (ad = "DL").
+    const androidAlt = (s?: Record<string, Schnappschuss>) => (s?.[app.id]?.ad === "DL" ? s?.[app.id]?.a : undefined);
     return {
       id: app.id,
       name: app.name,
       ios,
-      android: !app.stores.includes("android") ? NICHT_IM_STORE : playKonfiguriert ? zahl(p?.aktiv) : NICHT_EINGERICHTET,
+      android,
+      iosAktuell: iosAkt,
+      androidAktuell: androidAkt,
       mitglieder,
       verlauf: {
         ios: { vortag: abstand(ios, iosAlt(gestern)), woche: abstand(ios, iosAlt(vorWoche)) },
         iosDownloads: appleKonf && app.appleAppId ? iosDownloads(z, app.appleAppId, jetzt) : undefined,
         android: app.androidPackage ? androidVerlauf(z, app.androidPackage) : undefined,
+        androidNeu: { vortag: abstand(android, androidAlt(gestern)), woche: abstand(android, androidAlt(vorWoche)) },
         mitglieder: { vortag: abstand(mitglieder, gestern?.[app.id]?.m), woche: abstand(mitglieder, vorWoche?.[app.id]?.m) },
       },
     };
@@ -622,7 +653,7 @@ export function uebersicht(z: Zustand, jetzt = Date.now()): Uebersicht {
   const bekanntePakete = new Set(APPS.map((a) => a.androidPackage).filter(Boolean));
   for (const [paket, p] of jePaket) {
     if (bekanntePakete.has(paket)) continue;
-    zeilen.push({ id: `play:${paket}`, name: paket, ios: NICHT_IM_STORE, android: zahl(p.aktiv), mitglieder: KEINE_KONTEN, neu: true });
+    zeilen.push({ id: `play:${paket}`, name: paket, ios: NICHT_IM_STORE, android: zahl(p.installs), iosAktuell: NICHT_IM_STORE, androidAktuell: zahl(p.aktiv), mitglieder: KEINE_KONTEN, neu: true });
   }
   if (appleKonf) {
     const bekannteApple = new Set(APPS.map((a) => a.appleAppId).filter(Boolean));
@@ -634,13 +665,19 @@ export function uebersicht(z: Zustand, jetzt = Date.now()): Uebersicht {
       }
     }
     for (const [id, name] of titel) {
-      zeilen.push({ id: `apple:${id}`, name, ios: NICHT_EINGERICHTET, android: NICHT_EINGERICHTET, mitglieder: KEINE_KONTEN, neu: true });
+      // Frueher stand hier trotz bekannter Apple-ID nur "einrichten" - die
+      // Download-Zahl lag in den Berichten, wurde aber nicht angezeigt.
+      zeilen.push({ id: `apple:${id}`, name, ios: iosDownloadsGesamt(z, id, appleKonf.startYear, jetzt), android: NICHT_EINGERICHTET, iosAktuell: iosAktuell(z, id, appleKonf.startYear, jetzt), androidAktuell: NICHT_EINGERICHTET, mitglieder: KEINE_KONTEN, neu: true });
     }
   }
 
   // Apple-Analytics-Probleme bleiben stehen, bis sie behoben sind (z.fehler gilt nur einen Lauf).
   const apfel = Object.entries(z.analytik?.anfragen ?? {}).filter(([, x]) => x.fehler).map(([id, x]) => `Apple-Löschungen ${id}: ${x.fehler}`);
-  const unvollstaendig = [...jePaket.values()].some((p) => !p.vollstaendig) || Object.keys(z.fehler).length > 0 || apfel.length > 0;
+  // Ein fehlender Monatsbericht des Vormonats zaehlt nicht: ihn ersetzen die
+  // Tagesberichte (appleAuftraege). Alle anderen fehlenden Berichte = Luecke.
+  const vormonat = (() => { const d = new Date(jetzt); const v = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - 1, 1)); return `MONTHLY:${v.getUTCFullYear()}-${pad(v.getUTCMonth() + 1)}`; })();
+  const appleFehlt = appleKonf ? appleAuftraege(appleKonf.startYear, jetzt, z.apple).some((k) => z.apple[k]?.fehlt && k !== vormonat) : false;
+  const unvollstaendig = [...jePaket.values()].some((p) => !p.vollstaendig) || Object.keys(z.fehler).length > 0 || apfel.length > 0 || appleFehlt;
   // Gleiche Meldung fuer mehrere Apps nur einmal zeigen.
   const hinweise = [...new Set([...apfel.map((h) => h.replace(/^Apple-Löschungen \d+/, "Apple")), ...Object.entries(z.fehler).map(([k, v]) => `${k}: ${v}`)])];
   return { zeilen, stand: z.lauf || null, unvollstaendig, hinweise };

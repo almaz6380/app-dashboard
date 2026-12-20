@@ -2,9 +2,12 @@
 
 # App-Dashboard
 
-Privates Ein-Personen-Dashboard: pro App **aktuelle Installationen** (iOS, Android) und
+Privates Ein-Personen-Dashboard: pro App **exakte Downloads** (iOS + Android, wie in den
+Store-Consoles), dazu als klar getrennten Zusatz aktuelle Installationen und
 **Mitglieder** — nur aggregierte Zahlen, keine personenbezogenen Daten. Zugriff nur per
-Passwort (nur der Besitzer).
+Passwort (nur der Besitzer). (Umbau auf Downloads: 20.12.2026, auf Josefs Wunsch —
+vorher standen die geschätzten „aktuell installiert“-Werte als Hauptzahlen da und
+wichen darum von App Store Connect / Play Console ab.)
 
 **Läuft seit 30.09.2026 als Cloudflare Worker** (`worker/`), nicht mehr auf Vercel —
 Vercel hatte den ganzen Account pausiert. Adresse: `https://app-dashboard.almaz6380.workers.dev`.
@@ -23,8 +26,9 @@ liegen und laufen nirgends; `lib/` wird vom Worker mitbenutzt.
 - `lib/auth.ts` — Passwort-Login (HMAC-Cookie `dash_auth`).
 
 ## Wie die Zahlen entstehen
-- **Android** = Geräte, auf denen die App jetzt liegt (Google „Active Device Installs“; die Berichtsdatei hängt 3–8 Tage nach). Google legt den jüngsten Tag oft unfertig mit 0 aktiven Geräten ab — `aktivTage` überspringt eine 0 am letzten Tag, wenn am Tag davor Geräte da waren (20.11.2026: sonst stand überall 0). Play Console „Geräteakquisitionen“ = Neuinstallationen im Zeitraum, andere Kennzahl.
-- **iOS** = Erst-Downloads (Sales) × (1 − Löschquote), angezeigt als „ca.“. Die Löschquote = Löschungen ÷ Installationen aus dem Analytics-Bericht „App Store Installation and Deletion Standard“, bevorzugt aus ganzen Monaten (`loeschQuote`). Grund (06.11.2026): Apple zählt dort nur Nutzer mit Analyse-Freigabe (~⅓ der Downloads) — rohe Löschungen von allen Downloads abzuziehen, zog viel zu wenig ab (Mahjong 130 statt ~99). Solange Apple für eine App keine Löschungen liefert, steht dort die Download-Zahl mit dem Zusatz „Downloads“ (zählt nicht in die Kachel „Aktuell installiert“). Unter der „ca.“-Zahl steht seit 30.11.2026 „mind. N“ = Apples Installationen − Löschungen ohne Hochrechnung (`iosMindestens`), die gemessene Untergrenze.
+- **Hauptzahlen (seit 20.12.2026): exakte Downloads.** iOS = Erst-Downloads (App Units) aus den Sales-Berichten (`iosDownloadsGesamt` in `worker/sammeln.ts`), Android = Summe der „Daily User Installs“ über alle Play-Monatsberichte (`playJePaket(...).installs`). Das sind 1:1 die Zahlen aus App Store Connect (Verkäufe) bzw. Play Console — hier wird nichts geschätzt oder hochgerechnet. Kacheln oben = Downloads gesamt / iOS / Android.
+- **Android aktuell** = Geräte, auf denen die App jetzt liegt (Google „Active Device Installs“; die Berichtsdatei hängt 3–8 Tage nach), nur noch Zusatzspalte in der Android-Download-Tabelle. Google legt den jüngsten Tag oft unfertig mit 0 aktiven Geräten ab — `aktivTage` überspringt eine 0 am letzten Tag, wenn am Tag davor Geräte da waren (20.11.2026: sonst stand überall 0).
+- **iOS aktuell** = Erst-Downloads (Sales) × (1 − Löschquote), angezeigt als „ca.“ in einer eigenen, klar als Schätzung beschrifteten Tabelle. Die Löschquote = Löschungen ÷ Installationen aus dem Analytics-Bericht „App Store Installation and Deletion Standard“, bevorzugt aus ganzen Monaten (`loeschQuote`). Grund (06.11.2026): Apple zählt dort nur Nutzer mit Analyse-Freigabe (~⅓ der Downloads) — rohe Löschungen von allen Downloads abzuziehen, zog viel zu wenig ab (Mahjong 130 statt ~99). Eine exakte „aktuell installiert“-Zahl für iOS liefert Apple nicht; daneben steht „mind. N“ = Apples Installationen − Löschungen ohne Hochrechnung (`iosMindestens`), die gemessene Untergrenze. Solange Apple keine Löschungen liefert, zeigt die ca.-Tabelle „–“ statt der Download-Zahl (die steht jetzt in der Download-Tabelle).
 - Kleine Apps bekommen von Apple oft **nur Wochen- und Monatsberichte**, keine Tage (Datenschutzschwelle). Der Worker liest alle Granularitäten; `loeschungenSumme` verhindert Doppelzählung (Monat vor Woche vor Tag).
 - **Vergleich Vortag / 7 Tage**: Android aus den Tageszeilen der Play-CSVs (`PlayDatei.tage`), iOS-„Neu“ aus den Apple-Tagesberichten der letzten 7 Tage, iOS-„ca.“ und Mitglieder aus dem täglichen Schnappschuss `Zustand.verlauf` (40 Tage, seit 30.10.2026).
 - **Login** hält 400 Tage und verlängert sich bei jedem Aufruf von `/` (vorher 30 Tage fest → am 30.10. ausgeloggt).

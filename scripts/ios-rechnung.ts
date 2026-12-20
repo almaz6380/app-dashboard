@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 
 import { APPS } from "../lib/apps";
-import { appleAuftraege, iosAktuell, iosMindestens, leereAnalytik, loeschQuote, loeschungenSumme, offeneInstanzen, type Zustand } from "../worker/sammeln";
+import { appleAuftraege, iosAktuell, iosDownloadsGesamt, iosMindestens, leereAnalytik, loeschQuote, loeschungenSumme, offeneInstanzen, type Zustand } from "../worker/sammeln";
 
 const z = JSON.parse(readFileSync(process.argv[2], "utf8")) as Zustand;
 const jetzt = z.lauf ?? Date.now();
@@ -61,7 +61,10 @@ for (const app of APPS) {
   const offen = offeneInstanzen(a, id).length;
   if (offen) console.log(`  ${offen} Analytics-Instanzen noch nicht ausgewertet`);
 
-  // 4. Was das Dashboard daraus macht.
+  // 4. Was das Dashboard daraus macht: Hauptzahl = exakte Downloads,
+  //    die Schaetzung "aktuell installiert" nur noch als Zusatz.
+  const d = iosDownloadsGesamt(z, id, startJahr, jetzt);
+  console.log(`  Dashboard Downloads (exakt): ${d.value ?? "-"} ${d.detail ?? ""}`.trimEnd());
   const m = iosAktuell(z, id, startJahr, jetzt);
-  console.log(`  Dashboard: ${m.value ?? "-"} ${m.detail ?? ""}`.trimEnd() + (m.mind == null ? "" : `, mind. ${m.mind}`) + (quote !== null && m.detail === "ca." ? `  (= ${downloads} x (1 - ${quote.toFixed(3)}))` : ""));
+  console.log(`  Dashboard aktuell ca.: ${m.value ?? "-"} ${m.detail ?? ""}`.trimEnd() + (m.mind == null ? "" : `, mind. ${m.mind}`) + (quote !== null && m.detail === "ca." ? `  (= ${downloads} x (1 - ${quote.toFixed(3)}))` : ""));
 }

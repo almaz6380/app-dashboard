@@ -1,7 +1,7 @@
 // Reine Logik aus worker/sammeln.ts, ohne Netz. Ausfuehren: npm run test:worker
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { playAuswahl, playJePaket, appleAuftraege, appleAuswahl, uebersicht, leererZustand, loeschungenAus, loeschungenMerken, loeschungenSumme, loeschQuote, iosMindestens, ereignisseAus, iosAktuell, leereAnalytik, androidVerlauf, aktivTage, iosDownloads, appleVerlaufAuftraege, wienerTag } from "./sammeln";
+import { playAuswahl, playJePaket, appleAuftraege, appleAuswahl, uebersicht, leererZustand, loeschungenAus, loeschungenMerken, loeschungenSumme, loeschQuote, iosMindestens, ereignisseAus, iosAktuell, iosDownloadsGesamt, leereAnalytik, androidVerlauf, aktivTage, iosDownloads, appleVerlaufAuftraege, wienerTag } from "./sammeln";
 import { werteJeTag } from "../lib/googleplay";
 
 const datei = (paket: string, monat: string) => `stats/installs/installs_${paket}_${monat}_overview.csv`;
@@ -46,7 +46,9 @@ test("uebersicht: bekannte Apps mit Android-Zahl, unbekanntes Paket als neu", ()
   z.play[datei("com.unbekannt", "202609")] = { installs: 2, deinst: 0, aktiv: 2, geholt: 1 };
   z.lauf = JETZT;
   const u = uebersicht(z, JETZT);
-  assert.equal(u.zeilen.find((r) => r.id === "swaply")?.android.value, 31);
+  // Hauptzahl = exakte Downloads (40 Installationen), aktiv (31) nur als Zusatz.
+  assert.equal(u.zeilen.find((r) => r.id === "swaply")?.android.value, 40);
+  assert.equal(u.zeilen.find((r) => r.id === "swaply")?.androidAktuell.value, 31);
   assert.equal(u.zeilen.find((r) => r.id === "mahjong")?.mitglieder.detail, "keine Konten");
   assert.equal(u.zeilen.find((r) => r.id === "play:com.unbekannt")?.neu, true);
   assert.equal(u.unvollstaendig, false);
@@ -94,6 +96,25 @@ test("iosAktuell: Erst-Downloads minus Loeschungen, erst wenn alles geladen ist"
   // Ein fehlender Sales-Bericht -> noch keine Zahl statt einer zu niedrigen.
   delete z.apple[auftraege[0]];
   assert.equal(iosAktuell(z, app, 2026, JETZT).detail, "lädt");
+});
+
+test("iosDownloadsGesamt: exakte Erst-Downloads aus allen Berichten, keine Schaetzung", () => {
+  const app = "6787695557";
+  const z = leererZustand();
+  const auftraege = appleAuftraege(2026, JETZT, {});
+  for (const k of auftraege) z.apple[k] = { units: { [app]: 3 }, geholt: 1 };
+  // Reine Summe der Sales-Berichte - Loeschungen/Analytics aendern daran nichts.
+  assert.deepEqual(iosDownloadsGesamt(z, app, 2026, JETZT), { value: auftraege.length * 3, status: "ok", detail: "Downloads" });
+  assert.deepEqual(iosDownloadsGesamt(z, "unbekannt", 2026, JETZT), { value: 0, status: "ok", detail: "Downloads" });
+  // Fehlt ein Bericht, gibt es keine (zu niedrige) Zahl, sondern "laedt".
+  delete z.apple[auftraege[0]];
+  assert.equal(iosDownloadsGesamt(z, app, 2026, JETZT).detail, "lädt");
+  // In der Uebersicht ist das die iOS-Hauptzahl, die Schaetzung nur Zusatz.
+  for (const k of auftraege) z.apple[k] = { units: { [app]: 3 }, geholt: 1 };
+  process.env.APPSTORE_ISSUER_ID = "i"; process.env.APPSTORE_KEY_ID = "k"; process.env.APPSTORE_PRIVATE_KEY = "p"; process.env.APPSTORE_VENDOR_NUMBER = "v"; process.env.APPSTORE_START_YEAR = "2026";
+  const u = uebersicht(z, JETZT);
+  assert.equal(u.zeilen.find((r) => r.id === "swaply")?.ios.value, auftraege.length * 3);
+  delete process.env.APPSTORE_ISSUER_ID; delete process.env.APPSTORE_KEY_ID; delete process.env.APPSTORE_PRIVATE_KEY; delete process.env.APPSTORE_VENDOR_NUMBER; delete process.env.APPSTORE_START_YEAR;
 });
 
 test("loeschungenSumme: Monat vor Woche vor Tag, nichts doppelt (echte Mahjong-Daten vom 05.10.)", () => {

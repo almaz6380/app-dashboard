@@ -74,7 +74,6 @@ const zahl = (n: number) => n.toLocaleString("de-AT");
 
 function fmt(m: Metric): string {
   if (m.status === "ok" && m.value !== null) {
-    if (m.detail === "Downloads") return `${zahl(m.value)} <span class="fein">DL</span>`;
     return m.detail === "ca." ? `ca. ${zahl(m.value)}` : zahl(m.value);
   }
   if (m.status === "not-configured" && m.detail === "lädt") return "lädt …";
@@ -140,25 +139,30 @@ export function uebersichtSeite(u: Uebersicht | null): string {
   const ok = (m: Metric) => (m.status === "ok" ? m.value : null);
   const imStore = (m: Metric) => m.detail !== "nicht im Store";
 
-  // iOS: "Downloads" (noch ohne Löschungen) zählt nicht als installiert.
+  // Hauptzahlen: exakte Downloads (iOS = App Units, Android = Gesamt-Installationen).
   const ios = u.zeilen.filter((z) => imStore(z.ios));
-  const iosInst = (z: Z) => (z.ios.detail === "Downloads" ? null : ok(z.ios));
-  const iosTab = tabelle("iOS", "installiert ca. = Downloads × (1 − Löschquote)",
-    ["App", "Aktuell", "Vortag", "7 Tage", "Neu", "Neu 7 T."],
-    // "ca." steht schon in der Ueberschrift (≈) - spart am Handy eine Spaltenbreite.
-    ios.map((z) => [name(z), z.ios.detail === "ca." ? wert({ ...z.ios, detail: undefined }) + (z.ios.mind == null ? "" : `<span class="fein" style="display:block">mind. ${zahl(z.ios.mind)}</span>`) : wert(z.ios), delta(z.verlauf?.ios?.vortag), delta(z.verlauf?.ios?.woche),
-      leer(z.verlauf?.iosDownloads?.gestern), leer(z.verlauf?.iosDownloads?.woche)]),
-    ["Summe", leer(summeVon(ios.map(iosInst))), delta(summeVon(ios.map((z) => z.verlauf?.ios?.vortag))),
-      delta(summeVon(ios.map((z) => z.verlauf?.ios?.woche))), leer(summeVon(ios.map((z) => z.verlauf?.iosDownloads?.gestern))),
+  const iosTab = tabelle("iOS – Downloads", "Erst-Downloads (App Units) · exakt wie App Store Connect",
+    ["App", "Downloads", "Neu gestern", "Neu 7 Tage"],
+    ios.map((z) => [name(z), wert(z.ios), leer(z.verlauf?.iosDownloads?.gestern), leer(z.verlauf?.iosDownloads?.woche)]),
+    ["Summe", leer(summeVon(ios.map((z) => ok(z.ios)))), leer(summeVon(ios.map((z) => z.verlauf?.iosDownloads?.gestern))),
       leer(summeVon(ios.map((z) => z.verlauf?.iosDownloads?.woche)))]);
 
   const android = u.zeilen.filter((z) => imStore(z.android));
   const googleTag = android.map((z) => z.verlauf?.android?.datum).filter((d): d is string => !!d).sort().pop();
-  const androidTab = tabelle("Android", googleTag ? `aktive Geräte · Stand Google ${tagKurz(googleTag)}` : "aktive Geräte",
-    ["App", "Aktiv", "Vortag", "7 Tage"],
-    android.map((z) => [name(z), wert(z.android), delta(z.verlauf?.android?.vortag), delta(z.verlauf?.android?.woche)]),
-    ["Summe", leer(summeVon(android.map((z) => ok(z.android)))), delta(summeVon(android.map((z) => z.verlauf?.android?.vortag))),
-      delta(summeVon(android.map((z) => z.verlauf?.android?.woche)))]);
+  const androidTab = tabelle("Android – Downloads", "Gesamt-Installationen · exakt wie Play Console",
+    ["App", "Downloads", "Neu seit gestern", "Aktiv aktuell"],
+    android.map((z) => [name(z), wert(z.android), delta(z.verlauf?.androidNeu?.vortag), wert(z.androidAktuell)]),
+    ["Summe", leer(summeVon(android.map((z) => ok(z.android)))), delta(summeVon(android.map((z) => z.verlauf?.androidNeu?.vortag))),
+      leer(summeVon(android.map((z) => ok(z.androidAktuell))))]);
+
+  // Zusatz, klar getrennt: aktuell installiert. Android exakt (aktive Geraete),
+  // iOS nur Schaetzung - Apple liefert diese Zahl nicht vollstaendig.
+  const iosAktTab = tabelle("iOS – aktuell installiert", "nur Schätzung (Apple meldet Löschungen nur von Nutzern mit Analyse-Freigabe)",
+    ["App", "Aktuell ca.", "Mind."],
+    ios.map((z) => [name(z),
+      z.iosAktuell.detail === "ca." ? wert({ ...z.iosAktuell, detail: undefined }) : '<span class="aus">–</span>',
+      z.iosAktuell.detail === "ca." && z.iosAktuell.mind != null ? zahl(z.iosAktuell.mind) : '<span class="aus">–</span>']),
+    null);
 
   const mit = u.zeilen.filter((z) => z.mitglieder.detail !== "keine Konten");
   const mitTab = mit.length ? tabelle("Mitglieder", "registrierte Konten", ["App", "Konten", "Vortag", "7 Tage"],
@@ -178,13 +182,14 @@ export function uebersichtSeite(u: Uebersicht | null): string {
   </div>
 </header>
 <div class="kacheln">
-  ${kachel("iOS installiert", summeVon(ios.map(iosInst)), summeVon(ios.map((z) => z.verlauf?.ios?.vortag)))}
-  ${kachel("Android aktiv", summeVon(android.map((z) => ok(z.android))), summeVon(android.map((z) => z.verlauf?.android?.vortag)))}
-  ${kachel("Mitglieder", summeVon(mit.map((z) => ok(z.mitglieder))), summeVon(mit.map((z) => z.verlauf?.mitglieder?.vortag)))}
+  ${kachel("Downloads gesamt", summeVon([...ios.map((z) => ok(z.ios)), ...android.map((z) => ok(z.android))]), undefined, "")}
+  ${kachel("iOS Downloads", summeVon(ios.map((z) => ok(z.ios))), undefined, "")}
+  ${kachel("Android Downloads", summeVon(android.map((z) => ok(z.android))), undefined, "")}
 </div>
 ${iosTab}
 ${androidTab}
+${iosAktTab}
 ${mitTab}
 ${u.unvollstaendig ? `<p class="warn">Einige Store-Berichte fehlen noch oder konnten nicht geladen werden – Zahlen evtl. zu niedrig. Der Abruf alle 10 Minuten holt sie nach.${u.hinweise.length ? `<br>${u.hinweise.slice(0, 5).map(esc).join("<br>")}` : ""}</p>` : ""}
-<p class="fein" style="margin-top:16px"><b>Vortag / 7 Tage</b> = Veränderung gegenüber gestern bzw. vor einer Woche; „–“ = noch kein Vergleichswert (iOS und Mitglieder merkt sich das Dashboard erst ab 30.10.2026 täglich). <b>Android</b> = Geräte, auf denen die App jetzt liegt (Google „Active Device Installs“, hängt 2–3 Tage nach; verglichen wird mit dem Tag davor laut Google). <b>iOS</b> = Erst-Downloads abzüglich der Löschquote (ca.: Apple meldet Installationen und Löschungen nur von Nutzern mit Analyse-Freigabe; der Anteil gelöschter Installationen dort wird auf alle Downloads hochgerechnet). <b>mind.</b> = Apples gemeldete Installationen minus Löschungen ohne Hochrechnung – so viele Geräte sind es sicher, tatsächlich mehr. Solange Apple die Löschungen noch nicht liefert, steht dort die Zahl der Downloads mit „DL“; sie zählt nicht in „iOS installiert“. <b>Neu</b> = Erst-Downloads gestern bzw. in den letzten 7 Tagen. „neu“ = in der Quelle gefunden, aber noch nicht in <code>lib/apps.ts</code> benannt.</p>`, u.stand);
+<p class="fein" style="margin-top:16px"><b>Downloads</b> sind die exakten Gesamtzahlen der Stores: <b>iOS</b> = Erst-Downloads (App Units) aus Apples Sales-Berichten, wie in App Store Connect; <b>Android</b> = Summe aller Installationen aus Googles Play-Berichten, wie in der Play Console. Beide hängen 1–3 Tage nach. <b>Neu gestern / Neu 7 Tage</b> (iOS) = Erst-Downloads in diesem Zeitraum; <b>Neu seit gestern</b> (Android) = Zuwachs der Gesamt-Installationen seit dem Vortag. <b>Aktiv aktuell</b> (Android) = Geräte, auf denen die App jetzt liegt (Google „Active Device Installs“${googleTag ? `, Stand Google ${tagKurz(googleTag)}` : ""}). <b>iOS aktuell installiert</b> ist dagegen nur eine Schätzung: Apple meldet Installationen und Löschungen nur von Nutzern mit Analyse-Freigabe; <b>mind.</b> = diese gemeldeten Installationen minus Löschungen ohne Hochrechnung – so viele sind es sicher, tatsächlich mehr. „neu“ = in der Quelle gefunden, aber noch nicht in <code>lib/apps.ts</code> benannt.</p>`, u.stand);
 }
