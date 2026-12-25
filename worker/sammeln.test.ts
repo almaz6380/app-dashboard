@@ -98,6 +98,20 @@ test("iosAktuell: Erst-Downloads minus Loeschungen, erst wenn alles geladen ist"
   assert.equal(iosAktuell(z, app, 2026, JETZT).detail, "lädt");
 });
 
+test("uebersicht: Android ohne Play-Bericht heisst 'noch kein Bericht', nicht 'einrichten'", () => {
+  process.env.GOOGLE_SERVICE_ACCOUNT_JSON = JSON.stringify({ client_email: "x", private_key: "y" });
+  process.env.GOOGLE_PLAY_BUCKET = "b";
+  const z = leererZustand();
+  const oddini = () => uebersicht(z, JETZT).zeilen.find((r) => r.id === "oddini")!.android;
+  assert.equal(oddini().detail, undefined); // keine Dateiliste -> "einrichten"
+  z.playDateien = [datei("at.gallab.swaply", "202609")];
+  assert.equal(oddini().detail, "noch kein Bericht");
+  z.playDateien.push(datei("at.gallab.oddini", "202609"));
+  z.play[datei("at.gallab.oddini", "202609")] = { installs: 4, deinst: 0, aktiv: 4, geholt: 1 };
+  assert.deepEqual(oddini(), { value: 4, status: "ok" });
+  delete process.env.GOOGLE_SERVICE_ACCOUNT_JSON; delete process.env.GOOGLE_PLAY_BUCKET;
+});
+
 test("iosDownloadsGesamt: exakte Erst-Downloads aus allen Berichten, keine Schaetzung", () => {
   const app = "6787695557";
   const z = leererZustand();

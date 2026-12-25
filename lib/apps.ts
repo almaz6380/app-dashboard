@@ -203,4 +203,21 @@ export const APPS: AppDef[] = [
     appleAppId: "6845138103",
     androidPackage: "at.gallab.wellapps",
   },
+  // Ergaenzt am 25.12.2026 nach Diagnose-Lauf Nr. 23, Android-Pakete aus den App-Repos.
+  {
+    id: "oddini",
+    name: "Oddini",
+    hasMembers: false,
+    stores: ["ios", "android"],
+    appleAppId: "6849992822",
+    androidPackage: "at.gallab.oddini",
+  },
+  {
+    id: "billard",
+    name: "Billiard Puzzle & 8 Ball",
+    hasMembers: false,
+    stores: ["ios", "android"],
+    appleAppId: "6850759019",
+    androidPackage: "at.gallab.billard",
+  },
 ];

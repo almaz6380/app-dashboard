@@ -77,6 +77,7 @@ function fmt(m: Metric): string {
     return m.detail === "ca." ? `ca. ${zahl(m.value)}` : zahl(m.value);
   }
   if (m.status === "not-configured" && m.detail === "lädt") return "lädt …";
+  if (m.status === "not-configured" && m.detail === "noch kein Bericht") return "noch keine";
   if (m.status === "not-configured") return m.detail === "keine Konten" || m.detail === "nicht im Store" ? "–" : "einrichten";
   return "Fehler";
 }
@@ -191,5 +192,5 @@ ${androidTab}
 ${iosAktTab}
 ${mitTab}
 ${u.unvollstaendig ? `<p class="warn">Einige Store-Berichte fehlen noch oder konnten nicht geladen werden – Zahlen evtl. zu niedrig. Der Abruf alle 10 Minuten holt sie nach.${u.hinweise.length ? `<br>${u.hinweise.slice(0, 5).map(esc).join("<br>")}` : ""}</p>` : ""}
-<p class="fein" style="margin-top:16px"><b>Downloads</b> sind die exakten Gesamtzahlen der Stores: <b>iOS</b> = Erst-Downloads (App Units) aus Apples Sales-Berichten, wie in App Store Connect; <b>Android</b> = Summe aller Installationen aus Googles Play-Berichten, wie in der Play Console. Beide hängen 1–3 Tage nach. <b>Neu gestern / Neu 7 Tage</b> (iOS) = Erst-Downloads in diesem Zeitraum; <b>Neu seit gestern</b> (Android) = Zuwachs der Gesamt-Installationen seit dem Vortag. <b>Aktiv aktuell</b> (Android) = Geräte, auf denen die App jetzt liegt (Google „Active Device Installs“${googleTag ? `, Stand Google ${tagKurz(googleTag)}` : ""}). <b>iOS aktuell installiert</b> ist dagegen nur eine Schätzung: Apple meldet Installationen und Löschungen nur von Nutzern mit Analyse-Freigabe; <b>mind.</b> = diese gemeldeten Installationen minus Löschungen ohne Hochrechnung – so viele sind es sicher, tatsächlich mehr. „neu“ = in der Quelle gefunden, aber noch nicht in <code>lib/apps.ts</code> benannt.</p>`, u.stand);
+<p class="fein" style="margin-top:16px"><b>Downloads</b> sind die exakten Gesamtzahlen der Stores: <b>iOS</b> = Erst-Downloads (App Units) aus Apples Sales-Berichten, wie in App Store Connect; <b>Android</b> = Summe aller Installationen aus Googles Play-Berichten, wie in der Play Console. Beide hängen 1–3 Tage nach. <b>Neu gestern / Neu 7 Tage</b> (iOS) = Erst-Downloads in diesem Zeitraum; <b>Neu seit gestern</b> (Android) = Zuwachs der Gesamt-Installationen seit dem Vortag. <b>Aktiv aktuell</b> (Android) = Geräte, auf denen die App jetzt liegt (Google „Active Device Installs“${googleTag ? `, Stand Google ${tagKurz(googleTag)}` : ""}). <b>iOS aktuell installiert</b> ist dagegen nur eine Schätzung: Apple meldet Installationen und Löschungen nur von Nutzern mit Analyse-Freigabe; <b>mind.</b> = diese gemeldeten Installationen minus Löschungen ohne Hochrechnung – so viele sind es sicher, tatsächlich mehr. <b>noch keine</b> (Android) = Google hat für diese App noch keinen Bericht abgelegt. „neu“ = in der Quelle gefunden, aber noch nicht in <code>lib/apps.ts</code> benannt.</p>`, u.stand);
 }

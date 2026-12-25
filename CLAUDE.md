@@ -47,8 +47,8 @@ Alle als **GitHub-Secrets** (Settings → Secrets and variables → Actions); de
 `GOOGLE_PLAY_BUCKET`, `WELLBOOKED_SUPABASE_*`, `MYPEAK_SUPABASE_*`.
 
 ## Zu beachten
-- **App doppelt oder mit „neu“?** Dann fehlt in `lib/apps.ts` die `appleAppId` bzw. das `androidPackage` — Diagnose zeigt die richtigen IDs. Neue App immer mit beiden IDs eintragen (Stand 20.12.2026: 20 Apps = alle im App-Store-Connect-Konto, laut Diagnose-Lauf Nr. 21; die 8 Ergänzungen Chess University, Worm Attack, Gate Glide, Batak, Vikings, Planet Fusion, Blockspire und WELLapps haben ihre Android-Pakete aus den App-Repos, für manche liegt noch kein Play-Monatsbericht vor).
-- Nicht verbundene/klemmende Quellen zeigen „einrichten“ (kein „Fehler“); Apps ohne Konten zeigen bei Mitglieder „–“.
+- **App doppelt oder mit „neu“?** Dann fehlt in `lib/apps.ts` die `appleAppId` bzw. das `androidPackage` — Diagnose zeigt die richtigen IDs. Neue App immer mit beiden IDs eintragen (Stand 25.12.2026: 22 Apps = alle im App-Store-Connect-Konto, laut Diagnose-Lauf Nr. 23, zuletzt Oddini und Billiard Puzzle; die 8 Ergänzungen Chess University, Worm Attack, Gate Glide, Batak, Vikings, Planet Fusion, Blockspire und WELLapps haben ihre Android-Pakete aus den App-Repos, für manche liegt noch kein Play-Monatsbericht vor).
+- Nicht verbundene/klemmende Quellen zeigen „einrichten“ (kein „Fehler“); ist Play verbunden, hat aber für eine App noch keinen Monatsbericht, steht dort „noch keine“; Apps ohne Konten zeigen bei Mitglieder „–“.
 - Vor dem Bauen nachsehen, ob es schon einen offenen Branch/PR dazu gibt — am 04.10. wurde Apple doppelt gebaut, weil die Live-Version von einem ungemergten Branch kam. Live-Stand = letzter erfolgreicher Lauf von „Cloudflare veroeffentlichen“ (Branch steht im Lauf).
 
 ---

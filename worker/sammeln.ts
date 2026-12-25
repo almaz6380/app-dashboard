@@ -103,6 +103,8 @@ export const leererZustand = (): Zustand => ({ play: {}, playDateien: [], apple:
 const DATEINAME = /^stats\/installs\/installs_(.+)_(\d{6})_overview\.csv$/;
 const NICHT_EINGERICHTET: Metric = { value: null, status: "not-configured" };
 const NICHT_IM_STORE: Metric = { value: null, status: "not-configured", detail: "nicht im Store" };
+// Google Play ist verbunden, hat fuer dieses Paket aber noch keinen Monatsbericht abgelegt.
+const NOCH_KEIN_BERICHT: Metric = { value: null, status: "not-configured", detail: "noch kein Bericht" };
 const KEINE_KONTEN: Metric = { value: null, status: "not-configured", detail: "keine Konten" };
 
 const fehlerText = (e: unknown) => (e instanceof Error ? e.message : String(e)).slice(0, 200);
@@ -614,6 +616,10 @@ export function uebersicht(z: Zustand, jetzt = Date.now()): Uebersicht {
   const jePaket = playJePaket(z);
   const zahl = (n: number | null | undefined): Metric => (n == null ? NICHT_EINGERICHTET : { value: n, status: "ok" });
 
+  // Ohne Dateiliste (Play nicht verbunden oder Abruf klemmt) bleibt es bei "einrichten".
+  const androidZahl = (app: AppDef, n: number | null | undefined): Metric =>
+    n == null && app.androidPackage && z.playDateien.length && !jePaket.has(app.androidPackage) ? NOCH_KEIN_BERICHT : zahl(n);
+
   const heute = wienerTag(jetzt);
   const gestern = z.verlauf?.[tagMinus(heute, 1)], vorWoche = z.verlauf?.[tagMinus(heute, 7)];
   const zeilen: Zeile[] = APPS.map((app) => {
@@ -623,8 +629,8 @@ export function uebersicht(z: Zustand, jetzt = Date.now()): Uebersicht {
       : appleKonf && app.appleAppId ? iosDownloadsGesamt(z, app.appleAppId, appleKonf.startYear, jetzt) : NICHT_EINGERICHTET;
     const iosAkt = !app.stores.includes("ios") ? NICHT_IM_STORE
       : appleKonf && app.appleAppId ? iosAktuell(z, app.appleAppId, appleKonf.startYear, jetzt) : NICHT_EINGERICHTET;
-    const android = !app.stores.includes("android") ? NICHT_IM_STORE : playKonfiguriert ? zahl(p?.installs) : NICHT_EINGERICHTET;
-    const androidAkt = !app.stores.includes("android") ? NICHT_IM_STORE : playKonfiguriert ? zahl(p?.aktiv) : NICHT_EINGERICHTET;
+    const android = !app.stores.includes("android") ? NICHT_IM_STORE : playKonfiguriert ? androidZahl(app, p?.installs) : NICHT_EINGERICHTET;
+    const androidAkt = !app.stores.includes("android") ? NICHT_IM_STORE : playKonfiguriert ? androidZahl(app, p?.aktiv) : NICHT_EINGERICHTET;
     const mitglieder = app.hasMembers ? (z.mitglieder[app.id] ?? NICHT_EINGERICHTET) : KEINE_KONTEN;
     // iOS nur mit gleicher Art vergleichen - ein alter "ca."-Wert ist kein Download-Wert.
     const iosAlt = (s?: Record<string, Schnappschuss>) => (s?.[app.id]?.ia === ios.detail ? s?.[app.id]?.i : undefined);
