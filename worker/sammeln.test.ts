@@ -37,6 +37,29 @@ test("appleAuftraege: Jahre, Monate, Tage; fehlender Vormonat wird durch Tage er
   assert.ok(!appleAuswahl(mitLuecke, { "MONTHLY:2026-08": { fehlt: true, geholt: JETZT } }, JETZT, 100).includes("MONTHLY:2026-08"));
 });
 
+test("Jahreswechsel: ohne Jahresbericht zaehlen Monate und Dezembertage des Vorjahrs weiter", () => {
+  const app = "a1";
+  const silvester = Date.UTC(2026, 11, 31, 12), neujahr = Date.UTC(2027, 0, 1, 12);
+  const z = leererZustand();
+  for (const k of appleAuftraege(2025, silvester, {})) z.apple[k] = { units: { [app]: 1 }, geholt: 1 };
+  z.apple["YEARLY:2025"] = { fehlt: true, geholt: 1 }; // Jahr ohne Verkaeufe
+  assert.equal(iosDownloadsGesamt(z, app, 2025, silvester).value, 11 + 30);
+  // Neujahr, noch nichts abgefragt: "laedt" statt einer falschen Zahl.
+  assert.equal(iosDownloadsGesamt(z, app, 2025, neujahr).detail, "lädt");
+  // Jahres- und Dezemberbericht noch 404, der 31.12. ist da: nichts geht verloren.
+  z.apple["YEARLY:2026"] = { fehlt: true, geholt: 1 };
+  z.apple["MONTHLY:2026-12"] = { fehlt: true, geholt: 1 };
+  z.apple["DAILY:2026-12-31"] = { units: { [app]: 1 }, geholt: 1 };
+  assert.equal(iosDownloadsGesamt(z, app, 2025, neujahr).value, 11 + 31);
+  // Dezemberbericht ersetzt die Tage, der Jahresbericht die Monate - nie doppelt.
+  z.apple["MONTHLY:2026-12"] = { units: { [app]: 31 }, geholt: 1 };
+  assert.equal(iosDownloadsGesamt(z, app, 2025, neujahr).value, 11 + 31);
+  z.apple["YEARLY:2026"] = { units: { [app]: 42 }, geholt: 1 };
+  assert.equal(iosDownloadsGesamt(z, app, 2025, neujahr).value, 42);
+  // Heute (Dezember 2026) keine Zusatzabrufe fuer das leere Jahr 2025.
+  assert.ok(!appleAuftraege(2025, silvester, z.apple).some((k) => k.startsWith("MONTHLY:2025")));
+});
+
 test("uebersicht: bekannte Apps mit Android-Zahl, unbekanntes Paket als neu", () => {
   process.env.GOOGLE_SERVICE_ACCOUNT_JSON = JSON.stringify({ client_email: "a@b", private_key: "x" });
   process.env.GOOGLE_PLAY_BUCKET = "gs://pubsite_prod_rev_1";

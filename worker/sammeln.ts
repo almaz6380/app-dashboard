@@ -272,12 +272,22 @@ export function appleAuftraege(startJahr: number, jetzt: number, apple: Record<s
   const tageVon = (j: number, m: number, bis: number) => {
     for (let t = 1; t <= bis; t++) out.push(`DAILY:${j}-${pad(m)}-${pad(t)}`);
   };
+  const monateVon = (j: number, bis: number) => {
+    for (let m = 1; m <= bis; m++) {
+      const k = `MONTHLY:${j}-${pad(m)}`;
+      out.push(k);
+      if (m === bis && apple[k]?.fehlt) tageVon(j, m, new Date(Date.UTC(j, m, 0)).getUTCDate());
+    }
+  };
   for (let j = startJahr; j < jahr; j++) out.push(`YEARLY:${j}`);
-  for (let m = 1; m < monat; m++) {
-    const k = `MONTHLY:${jahr}-${pad(m)}`;
-    out.push(k);
-    if (m === monat - 1 && apple[k]?.fehlt) tageVon(jahr, m, new Date(Date.UTC(jahr, m, 0)).getUTCDate());
-  }
+  // Den Jahresbericht fuers Vorjahr legt Apple erst einige Zeit nach Neujahr ab. Bis
+  // dahin zaehlen dessen Monate weiter - sonst fielen am 1. Jaenner alle Downloads des
+  // Vorjahrs aus der Summe. Spaeter im Jahr nur noch, wenn Monate mit Daten bekannt
+  // sind: sonst heisst 404 "ein Jahr ohne Verkaeufe", und Monate zu holen waere umsonst.
+  const vorjahr = jahr - 1;
+  const monateBekannt = () => Object.keys(apple).some((k) => k.startsWith(`MONTHLY:${vorjahr}-`) && !apple[k].fehlt);
+  if (vorjahr >= startJahr && apple[`YEARLY:${vorjahr}`]?.fehlt && (monat <= 3 || monateBekannt())) monateVon(vorjahr, 12);
+  monateVon(jahr, monat - 1);
   tageVon(jahr, monat, tag - 1);
   return out;
 }
